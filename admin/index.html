@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Painel Admin</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: sans-serif;
+      }
+      body {
+        background: #f0f2f5;
+      }
+      header {
+        background: #25d366;
+        color: white;
+        padding: 16px;
+        text-align: center;
+        font-size: 20px;
+        font-weight: bold;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        padding: 16px;
+      }
+      .card {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        text-align: center;
+        text-decoration: none;
+        color: #333;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+      }
+      .card span {
+        font-size: 36px;
+        display: block;
+        margin-bottom: 8px;
+      }
+      .status {
+        margin: 16px;
+        background: white;
+        border-radius: 12px;
+        padding: 16px;
+      }
+      .toggle {
+        width: 100%;
+        padding: 12px;
+        border: none;
+        border-radius: 8px;
+        font-size: 16px;
+        cursor: pointer;
+      }
+      .aberta {
+        background: #25d366;
+        color: white;
+      }
+      .fechada {
+        background: #e74c3c;
+        color: white;
+      }
+    </style>
+  </head>
+  <body>
+    <header>⚙️ Painel Admin</header>
+
+    <div class="status">
+      <p style="margin-bottom: 8px; font-weight: bold">Status da loja:</p>
+      <button class="toggle aberta" id="btnStatus" onclick="toggleLoja()">
+        🟢 Loja Aberta — clique para fechar
+      </button>
+    </div>
+
+    <div class="cards">
+      <a class="card" href="pedidos.html"> <span>📋</span> Pedidos </a>
+      <a class="card" href="produtos.html"> <span>📦</span> Produtos </a>
+      <a class="card" href="configuracoes.html">
+        <span>⚙️</span> Configurações
+      </a>
+      <a class="card" href="mensagens.html"> <span>💬</span> Mensagens </a>
+      <a class="card" href="setup.html"> <span>📱</span> WhatsApp </a>
+    </div>
+
+    <script>
+      async function carregarStatus() {
+        const res = await fetch("/api/config/loja_aberta");
+        const data = await res.json();
+        const aberta = data.valor === "1";
+        const btn = document.getElementById("btnStatus");
+        btn.className = `toggle ${aberta ? "aberta" : "fechada"}`;
+        btn.textContent = aberta
+          ? "🟢 Loja Aberta — clique para fechar"
+          : "🔴 Loja Fechada — clique para abrir";
+      }
+
+      async function toggleLoja() {
+        const res = await fetch("/api/config/loja_aberta");
+        const data = await res.json();
+        const novoValor = data.valor === "1" ? "0" : "1";
+        await fetch("/api/config/loja_aberta", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ valor: novoValor }),
+        });
+        carregarStatus();
+      }
+
+      carregarStatus();
+    </script>
+  </body>
+</html>

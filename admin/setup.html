@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Setup WhatsApp</title>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; font-family: sans-serif; }
+      body { background: #f0f2f5; }
+      header {
+        background: #25d366;
+        color: white;
+        padding: 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 18px;
+        font-weight: bold;
+      }
+      header a { color: white; text-decoration: none; font-size: 20px; }
+      .container { padding: 16px; max-width: 480px; margin: 0 auto; }
+      .card {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 16px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      }
+      .card h2 { font-size: 16px; margin-bottom: 12px; color: #444; }
+      .status-badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 14px;
+        font-weight: bold;
+      }
+      .open   { background: #d4edda; color: #155724; }
+      .closed { background: #f8d7da; color: #721c24; }
+      .warn   { background: #fff3cd; color: #856404; }
+      .qr-box {
+        text-align: center;
+        padding: 16px 0;
+      }
+      .qr-box img {
+        width: 220px;
+        height: 220px;
+        border: 2px solid #25d366;
+        border-radius: 8px;
+      }
+      .qr-placeholder {
+        width: 220px;
+        height: 220px;
+        border: 2px dashed #ccc;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #aaa;
+        font-size: 14px;
+        margin: 0 auto;
+      }
+      button {
+        width: 100%;
+        padding: 12px;
+        border: none;
+        border-radius: 8px;
+        font-size: 15px;
+        cursor: pointer;
+        font-weight: bold;
+        margin-top: 8px;
+      }
+      .btn-green  { background: #25d366; color: white; }
+      .btn-blue   { background: #007bff; color: white; }
+      .btn-gray   { background: #e9ecef; color: #333; }
+      .btn-green:disabled { background: #a8d5b8; cursor: default; }
+      .step {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 10px;
+        font-size: 14px;
+        color: #555;
+      }
+      .step-num {
+        background: #25d366;
+        color: white;
+        border-radius: 50%;
+        width: 22px;
+        height: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        flex-shrink: 0;
+        margin-top: 1px;
+      }
+      #msg {
+        text-align: center;
+        font-size: 13px;
+        margin-top: 8px;
+        color: #555;
+        min-height: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="index.html">←</a>
+      📱 Conectar WhatsApp
+    </header>
+
+    <div class="container">
+
+      <!-- Status da instância -->
+      <div class="card">
+        <h2>Status da conexão</h2>
+        <p>
+          Estado: <span id="estadoBadge" class="status-badge warn">verificando...</span>
+        </p>
+        <button class="btn-gray" onclick="verificarStatus()" style="margin-top:12px;">
+          🔄 Atualizar status
+        </button>
+      </div>
+
+      <!-- QR Code -->
+      <div class="card">
+        <h2>Escanear QR Code</h2>
+        <div class="step">
+          <div class="step-num">1</div>
+          <span>Clique em <strong>"Criar instância"</strong> se for a primeira vez.</span>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <span>Clique em <strong>"Gerar QR Code"</strong> e escaneie com o WhatsApp.</span>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <span>Após conectar, clique em <strong>"Registrar Webhook"</strong>.</span>
+        </div>
+
+        <div class="qr-box" id="qrBox">
+          <div class="qr-placeholder" id="qrPlaceholder">QR Code aparece aqui</div>
+          <img id="qrImg" style="display:none;" alt="QR Code WhatsApp" />
+        </div>
+
+        <p id="msg"></p>
+
+        <button class="btn-gray" onclick="criarInstancia()">⚡ Criar instância</button>
+        <button class="btn-green" onclick="gerarQRCode()">📷 Gerar QR Code</button>
+        <button class="btn-blue"  onclick="registrarWebhook()">🔗 Registrar Webhook</button>
+      </div>
+
+    </div>
+
+    <script>
+      function setMsg(texto, cor) {
+        const el = document.getElementById('msg');
+        el.textContent = texto;
+        el.style.color = cor || '#555';
+      }
+
+      function setBadge(estado) {
+        const badge = document.getElementById('estadoBadge');
+        const estadoLower = (estado || '').toLowerCase();
+        if (estadoLower === 'open') {
+          badge.className = 'status-badge open';
+          badge.textContent = '🟢 Conectado';
+        } else if (estadoLower === 'close' || estadoLower === 'closed') {
+          badge.className = 'status-badge closed';
+          badge.textContent = '🔴 Desconectado';
+        } else {
+          badge.className = 'status-badge warn';
+          badge.textContent = '🟡 ' + (estado || 'Desconhecido');
+        }
+      }
+
+      async function verificarStatus() {
+        setMsg('Verificando...');
+        try {
+          const res = await fetch('/api/setup/status');
+          const data = await res.json();
+          const estado = data?.instance?.state || data?.state || 'desconhecido';
+          setBadge(estado);
+          setMsg('');
+        } catch {
+          setBadge('erro');
+          setMsg('Não foi possível conectar à Evolution API.', '#c0392b');
+        }
+      }
+
+      async function criarInstancia() {
+        setMsg('Criando instância...');
+        try {
+          const res = await fetch('/api/setup/instancia', { method: 'POST' });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.erro || 'Erro desconhecido');
+          setMsg('Instância criada! Agora gere o QR Code.', '#25d366');
+          verificarStatus();
+        } catch (e) {
+          setMsg('Erro: ' + e.message, '#c0392b');
+        }
+      }
+
+      async function gerarQRCode() {
+        setMsg('Gerando QR Code...');
+        document.getElementById('qrImg').style.display = 'none';
+        document.getElementById('qrPlaceholder').style.display = 'flex';
+        try {
+          const res = await fetch('/api/setup/qrcode');
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.erro || 'Erro desconhecido');
+
+          const base64 = data?.qrcode?.base64 || data?.base64 || data?.qr;
+          if (!base64) throw new Error('QR Code não retornado pela API');
+
+          const src = base64.startsWith('data:') ? base64 : 'data:image/png;base64,' + base64;
+          const img = document.getElementById('qrImg');
+          img.src = src;
+          img.style.display = 'block';
+          document.getElementById('qrPlaceholder').style.display = 'none';
+          setMsg('Escaneie com o WhatsApp agora.', '#25d366');
+
+          // Pooling automático até conectar
+          setTimeout(verificarStatus, 8000);
+        } catch (e) {
+          setMsg('Erro: ' + e.message, '#c0392b');
+        }
+      }
+
+      async function registrarWebhook() {
+        setMsg('Registrando webhook...');
+        try {
+          const res = await fetch('/api/setup/webhook', { method: 'POST' });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.erro || 'Erro desconhecido');
+          setMsg('Webhook registrado: ' + data.webhookUrl, '#25d366');
+        } catch (e) {
+          setMsg('Erro: ' + e.message, '#c0392b');
+        }
+      }
+
+      verificarStatus();
+    </script>
+  </body>
+</html>
